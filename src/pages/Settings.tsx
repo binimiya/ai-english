@@ -331,6 +331,7 @@ export function Settings() {
                 setAiCheck({ busy: true, msg: '', ok: true })
                 try {
                   const r = await checkCloudAi()
+                  if (r.status === 'pulled') setAiUnlock(false)
                   setAiCheck({ busy: false, msg: r.message, ok: r.status !== 'error' && r.status !== 'no-session' && r.status !== 'no-cloud' })
                 } catch (e) {
                   setAiCheck({ busy: false, msg: e instanceof Error ? e.message : '检测失败', ok: false })

@@ -43,6 +43,7 @@ function applyCloud(cfg: CloudAi) {
     ai: { baseUrl: cfg.baseUrl, model: cfg.model, apiKey: cfg.apiKey },
     aiUpdatedAt: cfg.updatedAt,
     aiFromCloud: true,
+    aiEditedLocally: false,
   })
 }
 
@@ -89,10 +90,18 @@ async function writeCloud(cfg: CloudAi): Promise<string | null> {
   return null
 }
 
+function sameAi(local: AiConfig, remote: CloudAi): boolean {
+  return (
+    local.baseUrl.trim() === remote.baseUrl.trim() &&
+    local.model.trim() === remote.model.trim() &&
+    local.apiKey.trim() === remote.apiKey.trim()
+  )
+}
+
 async function runSync(): Promise<AiSyncResult> {
   const local = useSettings.getState()
   const localAi = local.ai
-  let localTs = local.aiUpdatedAt ?? 0
+  const localTs = local.aiUpdatedAt ?? 0
   const info = await remoteInfo()
   const remote = info.cfg
   const who = info.email ? `（${info.email}）` : ''
@@ -100,37 +109,58 @@ async function runSync(): Promise<AiSyncResult> {
     return { status: 'no-session', message: '尚未登录云同步账号：请先在「设置 → 云同步」登录同一账号，AI 配置才能跨设备同步' }
   }
   const remoteUsable = Boolean(remote && (remote.apiKey || remote.baseUrl))
-  // 旧版本留下的本机配置没有时间戳：云端已有配置时以云端为准，否则把本机配置推上去
-  if (remoteUsable && (localTs === 0 || (remote as CloudAi).updatedAt > localTs)) {
-    applyCloud(remote as CloudAi)
-    return { status: 'pulled', message: `已检测到云端配置并同步到本机${who}` }
-  }
-  if (!localTs && (localAi.apiKey.trim() || localAi.baseUrl !== '')) {
-    localTs = Date.now()
-    useSettings.setState({ aiUpdatedAt: localTs })
-  }
-  // 本地已配置（或曾经手动改过）+ 没有更新的云端配置 → 推送到账号
-  if (localTs > 0 && (aiConfigured(localAi) || localAi.apiKey.trim())) {
-    if (!remoteUsable || (remote as CloudAi).updatedAt <= localTs) {
+  const localUsable = aiConfigured(localAi)
+
+  // 云端有可用配置
+  if (remoteUsable) {
+    const cloud = remote as CloudAi
+    const same = sameAi(localAi, cloud)
+    // 本机没配好（空 Key）或没有时间戳或云端更新 → 始终采用云端配置
+    // 注意：不能用本机空配置的时间戳去和云端比较，否则一次失败会把本机时间戳抬高，之后再也拉不到云端
+    const preferLocal = localUsable && local.aiEditedLocally && !same
+    if (!preferLocal && (!localUsable || localTs === 0 || cloud.updatedAt > localTs)) {
+      if (same && local.aiFromCloud) {
+        return { status: 'same', message: `云端配置已是最新${who}` }
+      }
+      applyCloud(cloud)
+      return { status: 'pulled', message: `已检测到云端配置并同步到本机${who}` }
+    }
+    // 本机配置可用且时间不早于云端（或刚在本机手动改过）
+    if (!same) {
       const err = await writeCloud({
         baseUrl: localAi.baseUrl,
         model: localAi.model,
         apiKey: localAi.apiKey,
-        updatedAt: localTs,
+        updatedAt: localTs || Date.now(),
       })
       if (err) return { status: 'error', message: `连接云端失败：${err}` }
+      useSettings.setState({ aiFromCloud: false, aiEditedLocally: false })
       return { status: 'pushed', message: `已将本机配置上传到云端${who}，另一台设备打开后会自动匹配` }
     }
+    useSettings.setState({ aiEditedLocally: false })
     return { status: 'same', message: `云端配置已是最新${who}` }
   }
-  if (!remoteUsable) {
-    const extra = info.error ? `（${info.error}）` : ''
-    return {
-      status: 'no-cloud',
-      message: `已登录${who}，但云端还没有 AI 配置${extra}。请先在电脑端或手机端填写并等待几秒，再点此检测`,
-    }
+
+  // 云端没有可用配置：本机配好了就推上去
+  if (localUsable) {
+    const ts = localTs || Date.now()
+    if (!localTs) useSettings.setState({ aiUpdatedAt: ts })
+    const err = await writeCloud({
+      baseUrl: localAi.baseUrl,
+      model: localAi.model,
+      apiKey: localAi.apiKey,
+      updatedAt: ts,
+    })
+    if (err) return { status: 'error', message: `连接云端失败：${err}` }
+    useSettings.setState({ aiEditedLocally: false })
+    return { status: 'pushed', message: `已将本机配置上传到云端${who}，另一台设备打开后会自动匹配` }
   }
-  return { status: 'same', message: `云端配置已是最新${who}` }
+
+  const extra = info.error ? `（${info.error}）` : ''
+  return {
+    status: 'no-cloud',
+    message: `已登录${who}，但云端还没有 AI 配置${extra}。请先在电脑端或手机端填写并等待几秒，再点此检测`,
+  }
 }
 
 /** 拉取并合并 AI 配置：云端更新则覆盖本地，本地更新则推到云端 */

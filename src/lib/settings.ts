@@ -27,6 +27,8 @@ export interface SettingsState {
   aiUpdatedAt: number
   /** 本机 AI 配置来自云端同步（另一端配置的）：设置页锁定只读 */
   aiFromCloud: boolean
+  /** 本机用户刚刚手动改过配置：优先推送到云端（避免设备时钟误差） */
+  aiEditedLocally: boolean
   setDailyNew: (n: number) => void
   setAccent: (a: 'us' | 'uk') => void
   setVoice: (a: 'us' | 'uk', name: string) => void
@@ -46,11 +48,18 @@ export const useSettings = create<SettingsState>()(
       ai: DEFAULT_AI,
       aiUpdatedAt: 0,
       aiFromCloud: false,
+      aiEditedLocally: false,
       setDailyNew: (n) => set({ dailyNew: Math.max(0, Math.min(200, Math.round(n) || 0)) }),
       setAccent: (accent) => set({ accent }),
       setVoice: (a, name) => set(a === 'uk' ? { voiceUk: name } : { voiceUs: name }),
       setEdgeVoice: (a, id) => set(a === 'uk' ? { edgeVoiceUk: id } : { edgeVoiceUs: id }),
-      setAi: (patch) => set((s) => ({ ai: { ...s.ai, ...patch }, aiUpdatedAt: Date.now(), aiFromCloud: false })),
+      setAi: (patch) =>
+        set((s) => ({
+          ai: { ...s.ai, ...patch },
+          aiUpdatedAt: Date.now(),
+          aiFromCloud: false,
+          aiEditedLocally: true,
+        })),
     }),
     { name: 'vocab-settings' },
   ),

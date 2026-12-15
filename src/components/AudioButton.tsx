@@ -34,6 +34,10 @@ export function AudioButton({
     const blob = type === 'uk' ? word.audioUk : word.audioUs
     const remote = type === 'uk' ? word.audioUkUrl : word.audioUsUrl
     setPlaying(true)
+    if (/\s/.test(word.word.trim())) {
+      speakText(word.word, type, { onend: () => setPlaying(false) })
+      return
+    }
     try {
       if (blob) {
         const url = URL.createObjectURL(blob)

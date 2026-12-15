@@ -12,7 +12,7 @@ import { autoSync } from '../lib/cloud'
 import { lookupWord } from '../lib/api'
 import { paragraphsToText, toParagraphs } from '../lib/essay'
 import { PATTERN_CATEGORIES, patternCategory } from '../lib/patternCategory'
-import { remoteAudioUrl, speakText } from '../lib/pronounce'
+import { speakText } from '../lib/pronounce'
 import { aiConfigured, useSettings } from '../lib/settings'
 
 type Tab = 'read' | 'edit'
@@ -459,16 +459,8 @@ function PhraseModal({
 
   const play = () => {
     setPlaying(true)
-    const audio = new Audio(remoteAudioUrl(phrase.w, accent))
-    audio.onended = () => setPlaying(false)
-    audio.onerror = () => {
-      setPlaying(false)
-      speakText(phrase.w, accent)
-    }
-    void audio.play().catch(() => {
-      setPlaying(false)
-      speakText(phrase.w, accent)
-    })
+    // 词组不要用有道词典音：多词会被拖长停顿，改走 Edge/百度自然语音
+    speakText(phrase.w, accent, { onend: () => setPlaying(false) })
   }
 
   return (

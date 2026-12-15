@@ -22,6 +22,10 @@ function RelatedWordChip({ text, note }: { text: string; note?: string }) {
   const play = async () => {
     audioRef.current?.pause()
     setPlaying(true)
+    if (/\s/.test(text.trim())) {
+      speakText(text, 'us', { onend: () => setPlaying(false) })
+      return
+    }
     try {
       const audio = new Audio(remoteAudioUrl(text, 'us'))
       audioRef.current = audio

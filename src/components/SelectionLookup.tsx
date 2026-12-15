@@ -230,9 +230,15 @@ export function SelectionLookup() {
   }
 
   const play = (text: string, url?: string) => {
-    const audio = new Audio(url || remoteAudioUrl(text, accent))
-    audio.onerror = () => speakText(text, accent)
-    void audio.play().catch(() => speakText(text, accent))
+    const clean = text.trim()
+    // 有道词典音对多词词组会逐词拖长停顿（听起来很慢很怪），词组改走自然语音；单词仍用有道发音
+    if (/\s/.test(clean)) {
+      speakText(clean, accent)
+      return
+    }
+    const audio = new Audio(url || remoteAudioUrl(clean, accent))
+    audio.onerror = () => speakText(clean, accent)
+    void audio.play().catch(() => speakText(clean, accent))
   }
 
   if (!target) return null

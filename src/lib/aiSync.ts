@@ -37,6 +37,7 @@ function applyCloud(cfg: CloudAi) {
   useSettings.setState({
     ai: { baseUrl: cfg.baseUrl, model: cfg.model, apiKey: cfg.apiKey },
     aiUpdatedAt: cfg.updatedAt,
+    aiFromCloud: true,
   })
 }
 

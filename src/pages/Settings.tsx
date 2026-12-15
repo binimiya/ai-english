@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BookOpen, Bot, Download, FileSpreadsheet, HardDrive, Info, Share2, Sparkles, Trash2, Upload } from 'lucide-react'
+import { BookOpen, Bot, CloudCheck, Download, FileSpreadsheet, HardDrive, Info, Lock, Share2, Sparkles, Trash2, Upload } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -27,8 +27,10 @@ export function Settings() {
     edgeVoiceUk,
     setEdgeVoice,
     ai,
+    aiFromCloud,
     setAi,
   } = useSettings()
+  const [aiUnlock, setAiUnlock] = useState(false)
   const navigate = useNavigate()
   const [busy, setBusy] = useState<string | null>(null)
   const importRef = useRef<HTMLInputElement>(null)
@@ -309,9 +311,17 @@ export function Settings() {
       </Card>
 
       <Card className="p-4">
-        <div className="flex items-center gap-1.5 text-stone-500">
-          <Bot size={16} />
-          <h2 className="text-sm font-semibold">AI 识别（拍照导入）</h2>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-stone-500">
+            <Bot size={16} />
+            <h2 className="text-sm font-semibold">AI 识别（拍照导入）</h2>
+          </div>
+          {aiFromCloud && !aiUnlock ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-600">
+              <CloudCheck size={12} />
+              云端已同步配置
+            </span>
+          ) : null}
         </div>
         <p className="mt-2 text-xs leading-5 text-stone-400">
           导入时可以一句话指定识别哪些词，例如「只识别绿色字体的单词」。推荐智谱 GLM-4V-Flash（免费）：到{' '}
@@ -323,7 +333,7 @@ export function Settings() {
           >
             open.bigmodel.cn
           </a>{' '}
-          注册，在「API Keys」创建 Key 后粘到下面。
+          注册，在「API Keys」创建 Key 后粘到下面。一台设备配置好后，另一台登录同一账号会自动同步。
         </p>
         <div className="mt-3 space-y-2">
           <input
@@ -332,25 +342,44 @@ export function Settings() {
             onChange={(e) => setAi({ apiKey: e.target.value })}
             placeholder="API Key（登录账号后在电脑/手机间自动同步）"
             autoComplete="off"
-            className="w-full rounded-xl border border-stone-200 px-3 py-2.5 text-sm outline-none focus:border-indigo-300"
+            disabled={aiFromCloud && !aiUnlock}
+            className="w-full rounded-xl border border-stone-200 px-3 py-2.5 text-sm outline-none focus:border-indigo-300 disabled:cursor-not-allowed disabled:bg-stone-50 disabled:text-stone-400"
           />
           <div className="grid grid-cols-2 gap-2">
             <input
               value={ai.baseUrl}
               onChange={(e) => setAi({ baseUrl: e.target.value })}
               placeholder="服务地址"
-              className="w-full rounded-xl border border-stone-200 px-3 py-2.5 text-xs outline-none focus:border-indigo-300"
+              disabled={aiFromCloud && !aiUnlock}
+              className="w-full rounded-xl border border-stone-200 px-3 py-2.5 text-xs outline-none focus:border-indigo-300 disabled:cursor-not-allowed disabled:bg-stone-50 disabled:text-stone-400"
             />
             <input
               value={ai.model}
               onChange={(e) => setAi({ model: e.target.value })}
               placeholder="模型"
-              className="w-full rounded-xl border border-stone-200 px-3 py-2.5 text-xs outline-none focus:border-indigo-300"
+              disabled={aiFromCloud && !aiUnlock}
+              className="w-full rounded-xl border border-stone-200 px-3 py-2.5 text-xs outline-none focus:border-indigo-300 disabled:cursor-not-allowed disabled:bg-stone-50 disabled:text-stone-400"
             />
           </div>
-          <p className="text-[11px] leading-5 text-stone-400">
-            识别时照片经本机代理直接发往上面的服务，不经过其他服务器。改完立即生效。
-          </p>
+          {aiFromCloud && !aiUnlock ? (
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-emerald-50/70 px-3 py-2 text-[11px] leading-5 text-emerald-700">
+              <span className="flex items-center gap-1">
+                <Lock size={12} className="shrink-0" />
+                本机已自动匹配云端配置，内容已锁定，避免两端不一致。
+              </span>
+              <button
+                type="button"
+                onClick={() => setAiUnlock(true)}
+                className="shrink-0 font-medium text-indigo-600 underline underline-offset-2"
+              >
+                解锁修改
+              </button>
+            </div>
+          ) : (
+            <p className="text-[11px] leading-5 text-stone-400">
+              识别时照片经本机代理直接发往上面的服务，不经过其他服务器。改完立即生效。
+            </p>
+          )}
         </div>
       </Card>
 

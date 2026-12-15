@@ -22,7 +22,7 @@ import { Card } from '../components/ui'
 import { TagEditor } from '../components/TagEditor'
 import { db, newSrsState } from '../db'
 import { aiDefine, recognizeWithAi } from '../lib/ai'
-import { cacheAudio, checkLocalApi, lookupWord, NEED_DEV } from '../lib/api'
+import { cacheAudio, lookupWord } from '../lib/api'
 import { compressImage } from '../lib/image'
 import { extractCandidates, normalizeWord } from '../lib/parse'
 import { ocrImage } from '../lib/ocr'
@@ -98,9 +98,8 @@ export function ImportPage() {
   const [saveProgress, setSaveProgress] = useState({ done: 0, total: 0 })
   const [saveSummary, setSaveSummary] = useState<{ saved: number; skipped: number; failed: number } | null>(null)
 
-  const [apiOk, setApiOk] = useState<boolean | null>(null)
   useEffect(() => {
-    void checkLocalApi().then(setApiOk)
+
   }, [])
 
   const checkedWords = useMemo(
@@ -299,10 +298,6 @@ export function ImportPage() {
   }
 
   const startFetch = () => {
-    if (apiOk === false) {
-      window.alert(NEED_DEV)
-      return
-    }
     setStep('fetch')
     void lookupMany(checkedWords)
   }
@@ -458,12 +453,6 @@ export function ImportPage() {
         </div>
       </header>
 
-      {apiOk === false ? (
-        <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-700">
-          <TriangleAlert size={15} className="mt-0.5 shrink-0" />
-          查词需要在电脑端运行（npm run dev）。手机端用于查看和复习，不参与导入。
-        </div>
-      ) : null}
 
       {step === 'pick' ? (
         <div className="space-y-4">
@@ -636,15 +625,13 @@ export function ImportPage() {
               </div>
               <button
                 onClick={() => void runAi()}
-                disabled={aiBusy || ocrBusy || !aiReady || apiOk === false}
+                disabled={aiBusy || ocrBusy || !aiReady}
                 className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 text-sm font-semibold text-white disabled:opacity-50"
               >
                 {aiBusy ? <Loader2 size={16} className="animate-spin" /> : <Bot size={16} />}
                 {aiBusy ? `${aiMsg}…` : `AI 识别 ${images.length} 张图片`}
               </button>
-              {apiOk === false ? (
-                <p className="text-[11px] leading-5 text-amber-600">AI 识别需要在电脑端运行（npm run dev），手机端只用于查看和复习。</p>
-              ) : !aiReady ? (
+              {!aiReady ? (
                 <p className="text-[11px] leading-5 text-amber-600">
                   还没配置 AI：到「设置 → AI 识别」填入智谱的免费 API Key（模型 GLM-4V-Flash 免费）。
                 </p>

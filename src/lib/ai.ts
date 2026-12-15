@@ -1,7 +1,9 @@
+import { Capacitor, CapacitorHttp } from '@capacitor/core'
+import { localProxyAvailable } from './api'
 import { takeEntry } from './parse'
 import { ensureAiConfig } from './aiSync'
 import { coerceCategory } from './patternCategory'
-import { aiConfigured, useSettings, type AiConfig } from './settings'
+import { aiConfigured, type AiConfig } from './settings'
 import type { DictResult, EssayPattern, EssayPhrase } from '../types'
 
 export interface AiProgress {
@@ -32,25 +34,15 @@ const DEFINE_PROMPT = [
 ].join('\n')
 
 export async function aiDefine(word: string): Promise<DictResult> {
-  const ai = useSettings.getState().ai
+  const ai = await ensureAiConfig()
   if (!aiConfigured(ai)) throw new Error('请先到「设置 → AI 识别」填写免费的 API Key')
-  const res = await fetch('/api/ai', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      baseUrl: ai.baseUrl,
-      model: ai.model,
-      apiKey: ai.apiKey,
-      messages: [
-        { role: 'system', content: DEFINE_PROMPT },
-        { role: 'user', content: `单词或短语：${word}` },
-      ],
-    }),
-  })
-  const data = (await res.json().catch(() => null)) as { content?: string; error?: string } | null
-  if (!res.ok) throw new Error(friendlyError(res.status, data?.error))
+  const result = await requestAi(ai, [
+    { role: 'system', content: DEFINE_PROMPT },
+    { role: 'user', content: `单词或短语：${word}` },
+  ])
+  if (!result.ok) throw new Error(result.error || 'AI 识别失败')
 
-  const raw = (data?.content ?? '').replace(/```json/gi, '').replace(/```/g, '').trim()
+  const raw = (result.content ?? '').replace(/```json/gi, '').replace(/```/g, '').trim()
   const start = raw.indexOf('{')
   const end = raw.lastIndexOf('}')
   if (start < 0 || end <= start) throw new Error('AI 返回格式不正确')
@@ -147,29 +139,128 @@ function friendlyError(status: number, detail: unknown): string {
   return d ? d.slice(0, 180) : `AI 识别失败（HTTP ${status}）`
 }
 
+interface AiCallResult {
+  ok: boolean
+  status: number
+  content?: string
+  error?: string
+}
+
+/** 统一 AI 请求：电脑端走本地 /api/ai 代理；手机 App / 线上网页直连模型接口（App 内走原生 HTTP 不受跨域限制） */
+async function requestAi(ai: AiConfig, messages: unknown[], maxTokens?: number): Promise<AiCallResult> {
+  const payload = {
+    baseUrl: ai.baseUrl,
+    model: ai.model,
+    apiKey: ai.apiKey,
+    ...(maxTokens ? { maxTokens } : {}),
+    messages,
+  }
+  if (localProxyAvailable()) {
+    try {
+      const res = await fetch('/api/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const type = res.headers.get('content-type') ?? ''
+      if (type.includes('json')) {
+        const data = (await res.json().catch(() => null)) as { content?: string; error?: string } | null
+        if (!res.ok) return { ok: false, status: res.status, error: friendlyError(res.status, data?.error) }
+        return { ok: true, status: res.status, content: data?.content ?? '' }
+      }
+    } catch {
+      /* 本地代理不可用时尝试直连 */
+    }
+  }
+  const url = `${ai.baseUrl.trim().replace(/\/+$/, '')}/chat/completions`
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (ai.apiKey.trim()) headers.Authorization = `Bearer ${ai.apiKey.trim()}`
+  const body: Record<string, unknown> = {
+    model: ai.model.trim(),
+    messages,
+    ...(maxTokens ? { max_tokens: maxTokens } : {}),
+    ...(ai.apiKey.trim() ? {} : { trust_env: true }),
+  }
+  try {
+    if (Capacitor.isNativePlatform()) {
+      const res = await CapacitorHttp.post({
+        url,
+        headers,
+        data: body,
+        connectTimeout: 30000,
+        readTimeout: 150000,
+      })
+      let parsed: Record<string, unknown> | null = null
+      if (typeof res.data === 'string') {
+        try {
+          parsed = JSON.parse(res.data) as Record<string, unknown>
+        } catch {
+          parsed = null
+        }
+      } else if (res.data && typeof res.data === 'object') {
+        parsed = res.data as Record<string, unknown>
+      }
+      const content = extractContent(parsed)
+      if (res.status >= 200 && res.status < 300 && content != null) {
+        return { ok: true, status: res.status, content }
+      }
+      return { ok: false, status: res.status, error: friendlyError(res.status, extractError(parsed)) }
+    }
+    const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) })
+    const parsed = (await res.json().catch(() => null)) as Record<string, unknown> | null
+    const content = extractContent(parsed)
+    if (!res.ok) return { ok: false, status: res.status, error: friendlyError(res.status, extractError(parsed)) }
+    return { ok: true, status: res.status, content: content ?? '' }
+  } catch (e) {
+    return {
+      ok: false,
+      status: 0,
+      error: `连接 AI 服务失败：${e instanceof Error ? e.message : '网络错误'}，请检查服务地址和网络`,
+    }
+  }
+}
+
+function extractContent(parsed: Record<string, unknown> | null): string | null {
+  if (!parsed) return null
+  const choices = parsed.choices
+  if (!Array.isArray(choices) || !choices.length) return null
+  const msg = (choices[0] as Record<string, unknown>)?.message as Record<string, unknown> | undefined
+  const content = msg?.content
+  if (typeof content === 'string') return content
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => (part && typeof part === 'object' && typeof (part as Record<string, unknown>).text === 'string' ? (part as Record<string, unknown>).text : ''))
+      .join('')
+  }
+  return null
+}
+
+function extractError(parsed: Record<string, unknown> | null): unknown {
+  if (!parsed) return ''
+  const err = parsed.error
+  if (typeof err === 'string') return err
+  if (err && typeof err === 'object') {
+    const m = (err as Record<string, unknown>).message
+    if (typeof m === 'string') return m
+    return JSON.stringify(err).slice(0, 180)
+  }
+  const msg = parsed.msg ?? parsed.message
+  return typeof msg === 'string' ? msg : ''
+}
+
 async function callOnce(dataUrl: string, instruction: string, ai: AiConfig): Promise<string[]> {
-  const res = await fetch('/api/ai', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      baseUrl: ai.baseUrl,
-      model: ai.model,
-      apiKey: ai.apiKey,
-      messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
-        {
-          role: 'user',
-          content: [
-            { type: 'text', text: userText(instruction) },
-            { type: 'image_url', image_url: { url: dataUrl } },
-          ],
-        },
+  const result = await requestAi(ai, [
+    { role: 'system', content: SYSTEM_PROMPT },
+    {
+      role: 'user',
+      content: [
+        { type: 'text', text: userText(instruction) },
+        { type: 'image_url', image_url: { url: dataUrl } },
       ],
-    }),
-  })
-  const data = (await res.json().catch(() => null)) as { content?: string; error?: string } | null
-  if (!res.ok) throw new Error(friendlyError(res.status, data?.error))
-  return parseWords(data?.content ?? '')
+    },
+  ])
+  if (!result.ok) throw new Error(result.error || 'AI 识别失败')
+  return parseWords(result.content ?? '')
 }
 
 export async function recognizeWithAi(
@@ -177,7 +268,7 @@ export async function recognizeWithAi(
   instruction: string,
   onProgress?: (p: AiProgress) => void,
 ): Promise<string[]> {
-  const ai = useSettings.getState().ai
+  const ai = await ensureAiConfig()
   if (!aiConfigured(ai)) throw new Error('请先到「设置 → AI 识别」填写免费的 API Key')
   const all: string[] = []
   for (let i = 0; i < images.length; i += 1) {
@@ -208,28 +299,16 @@ const TRANSLATE_PROMPT = [
 async function aiRaw(system: string, user: string, maxTokens?: number): Promise<string> {
   const ai = await ensureAiConfig()
   if (!aiConfigured(ai)) throw new Error('请先到「设置 → AI 识别」填写免费的 API Key')
-  let res: Response
-  try {
-    res = await fetch('/api/ai', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        baseUrl: ai.baseUrl,
-        model: ai.model,
-        apiKey: ai.apiKey,
-        ...(maxTokens ? { maxTokens } : {}),
-        messages: [
-          { role: 'system', content: system },
-          { role: 'user', content: user },
-        ],
-      }),
-    })
-  } catch {
-    throw new Error('AI 需要电脑端 npm run dev 运行')
-  }
-  const data = (await res.json().catch(() => null)) as { content?: string; error?: string } | null
-  if (!res.ok) throw new Error(friendlyError(res.status, data?.error))
-  return data?.content ?? ''
+  const result = await requestAi(
+    ai,
+    [
+      { role: 'system', content: system },
+      { role: 'user', content: user },
+    ],
+    maxTokens,
+  )
+  if (!result.ok) throw new Error(result.error || 'AI 识别失败')
+  return result.content ?? ''
 }
 
 async function aiJson(system: string, user: string): Promise<Record<string, unknown>> {

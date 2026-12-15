@@ -20,6 +20,8 @@ interface ReaderState {
 
 const INITIAL: ReaderState = { playing: false, index: -1, mode: null, time: 0, duration: 0, err: '' }
 
+const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2]
+
 /**
  * 作文朗读：逐句播放，支持「阅读全篇」、逐段朗读、进度条拖动到任意一句反复试听。
  * 电脑端走本地 Edge 自然语音代理；手机 App / 线上网页直接播放百度在线朗读。
@@ -39,6 +41,8 @@ export function EssayReader({
   const { units, paraStart, paraEnd } = useMemo(() => buildSpeechUnits(paragraphs), [paragraphs])
 
   const [rs, setRs] = useState<ReaderState>(INITIAL)
+  const [rate, setRate] = useState(1)
+  const rateRef = useRef(1)
 
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const prefetchRef = useRef<HTMLAudioElement | null>(null)
@@ -62,10 +66,20 @@ export function EssayReader({
     })
     a.addEventListener('playing', () => {
       const d = Number.isFinite(a.duration) ? a.duration : 0
+      try {
+        a.playbackRate = rateRef.current
+      } catch {
+        /* ignore */
+      }
       setRs((s) => ({ ...s, playing: true, duration: d || s.duration }))
     })
     a.addEventListener('loadedmetadata', () => {
       const d = Number.isFinite(a.duration) ? a.duration : 0
+      try {
+        a.playbackRate = rateRef.current
+      } catch {
+        /* ignore */
+      }
       setRs((s) => ({ ...s, duration: d }))
     })
     audioRef.current = a
@@ -106,6 +120,11 @@ export function EssayReader({
     }
     a.src = url
     currentUrlRef.current = a.src
+    try {
+      a.playbackRate = rateRef.current
+    } catch {
+      /* ignore */
+    }
     setRs({ playing: true, index: i, mode, time: 0, duration: 0, err: '' })
     try {
       a.currentTime = 0
@@ -278,6 +297,24 @@ export function EssayReader({
     if (idxRef.current >= 0) seekTo(idxRef.current)
   }
 
+  const changeRate = (next: number) => {
+    rateRef.current = next
+    setRate(next)
+    const a = audioRef.current
+    if (a) {
+      try {
+        a.playbackRate = next
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
+  const cycleRate = () => {
+    const i = RATES.indexOf(rateRef.current)
+    changeRate(RATES[(i + 1) % RATES.length])
+  }
+
   const fullLabel = rs.playing && rs.mode === 'full'
     ? '暂停'
     : !rs.playing && rs.mode === 'full' && activeRef.current && idx >= 0
@@ -327,7 +364,16 @@ export function EssayReader({
           >
             <SkipForward size={16} />
           </button>
-          <span className="ml-auto shrink-0 text-[11px] text-stone-400">
+          <button
+            type="button"
+            onClick={cycleRate}
+            aria-label="切换朗读倍速"
+            title="切换朗读倍速"
+            className="flex h-10 min-w-10 shrink-0 items-center justify-center rounded-xl border border-stone-200 bg-white px-1.5 text-[11px] font-semibold text-stone-600 active:scale-[0.98]"
+          >
+            {rate}x
+          </button>
+          <span className="ml-auto hidden shrink-0 text-[11px] text-stone-400 sm:inline">
             {total ? (idx >= 0 ? `第 ${idx + 1} / ${total} 句` : `共 ${total} 句`) : '暂无可朗读内容'}
           </span>
         </div>
@@ -335,7 +381,7 @@ export function EssayReader({
         <div className="mt-3">
           <Scrubber value={progress} max={total} onSeek={(v) => seekTo(Math.floor(v))} />
           <div className="mt-1 flex items-center justify-between text-[10px] text-stone-400">
-            <span>拖动进度条跳到任意一句</span>
+            <span>拖动进度条跳到任意一句 · 倍速 {rate}x</span>
             <span>{total ? Math.round((progress / total) * 100) : 0}%</span>
           </div>
         </div>

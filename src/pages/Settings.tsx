@@ -11,7 +11,7 @@ import { toAnkiCsv } from '../lib/csv'
 import { seedDemo } from '../lib/demo'
 import { downloadFile } from '../lib/format'
 import { EDGE_VOICES, loadVoices, speakText, voiceDiagnostics } from '../lib/pronounce'
-import { syncAiConfig } from '../lib/aiSync'
+import { checkCloudAi, syncAiConfig } from '../lib/aiSync'
 import { useSettings } from '../lib/settings'
 
 export function Settings() {
@@ -31,6 +31,7 @@ export function Settings() {
     setAi,
   } = useSettings()
   const [aiUnlock, setAiUnlock] = useState(false)
+  const [aiCheck, setAiCheck] = useState<{ busy: boolean; msg: string; ok: boolean }>({ busy: false, msg: '', ok: true })
   const navigate = useNavigate()
   const [busy, setBusy] = useState<string | null>(null)
   const importRef = useRef<HTMLInputElement>(null)
@@ -316,13 +317,36 @@ export function Settings() {
             <Bot size={16} />
             <h2 className="text-sm font-semibold">AI 识别（拍照导入）</h2>
           </div>
-          {aiFromCloud && !aiUnlock ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-600">
-              <CloudCheck size={12} />
-              云端已同步配置
-            </span>
-          ) : null}
+          <div className="flex items-center gap-1.5">
+            {aiFromCloud && !aiUnlock ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-600">
+                <CloudCheck size={12} />
+                云端已同步配置
+              </span>
+            ) : null}
+            <button
+              type="button"
+              disabled={aiCheck.busy}
+              onClick={async () => {
+                setAiCheck({ busy: true, msg: '', ok: true })
+                try {
+                  const r = await checkCloudAi()
+                  setAiCheck({ busy: false, msg: r.message, ok: r.status !== 'error' && r.status !== 'no-session' && r.status !== 'no-cloud' })
+                } catch (e) {
+                  setAiCheck({ busy: false, msg: e instanceof Error ? e.message : '检测失败', ok: false })
+                }
+              }}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-600 disabled:opacity-50"
+            >
+              {aiCheck.busy ? '检测中…' : '检测云端接入'}
+            </button>
+          </div>
         </div>
+        {aiCheck.msg ? (
+          <p className={`mt-2 rounded-lg px-2.5 py-1.5 text-[11px] leading-5 ${aiCheck.ok ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+            {aiCheck.msg}
+          </p>
+        ) : null}
         <p className="mt-2 text-xs leading-5 text-stone-400">
           导入时可以一句话指定识别哪些词，例如「只识别绿色字体的单词」。推荐智谱 GLM-4V-Flash（免费）：到{' '}
           <a

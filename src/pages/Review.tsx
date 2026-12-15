@@ -4,12 +4,13 @@ import {
   Check,
   Eye,
   Keyboard,
+  List,
   Lock,
   RotateCcw,
   Sparkles,
   X,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AudioButton } from '../components/AudioButton'
 import { SpeakTextButton } from '../components/SpeakTextButton'
@@ -36,7 +37,7 @@ import {
   normalizeStep,
   type Grade,
 } from '../lib/srs'
-import type { StudyPlan, Word } from '../types'
+import type { Word } from '../types'
 
 type Phase = 'setup' | 'session' | 'summary'
 type Mode = 'self' | 'spell'
@@ -68,9 +69,10 @@ export function Review() {
   const [name, setName] = useState('')
   const [selectedDecks, setSelectedDecks] = useState<number[]>([])
   const [dailyNew, setDailyNew] = useState(settings.dailyNew)
-  const [endMode, setEndMode] = useState<StudyPlan['endMode']>('manual')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  const [tocOpen, setTocOpen] = useState(false)
+  const tocListRef = useRef<HTMLDivElement | null>(null)
 
   const allWords = useLiveQuery(() => db.words.filter((w) => !w.deleted).toArray(), []) ?? []
   const inScope = (w: Word, ids: number[]) => !ids.length || ids.some((id) => w.deckIds.includes(id))
@@ -103,6 +105,21 @@ export function Review() {
     void remainingNewToday(plan).then(setRemaining)
   }, [plan])
 
+  // 结束方式固定为「背完范围自动结束」：旧的手动结束阶段也一并升级
+  useEffect(() => {
+    if (plan && plan.endMode !== 'finish') {
+      void db.plans.update(plan.id!, { endMode: 'finish' })
+    }
+  }, [plan])
+
+  useEffect(() => {
+    if (!tocOpen) return
+    const el = tocListRef.current?.querySelector('[data-current="true"]')
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'center' })
+    }
+  }, [tocOpen])
+
   const currentItem = queue[index]
   const current = currentItem ? words.get(currentItem.id) : undefined
 
@@ -118,7 +135,7 @@ export function Review() {
       setBusy(true)
       setMsg('')
       try {
-        await startPlan(name, selectedDecks, dailyNew, endMode)
+        await startPlan(name, selectedDecks, dailyNew, 'finish')
       } catch (e) {
         setMsg(e instanceof Error ? e.message : '创建阶段失败')
         setBusy(false)
@@ -266,9 +283,11 @@ export function Review() {
   }
 
   const handleEndPlan = async () => {
-    if (!window.confirm('结束当前背诵阶段？结束后可以重新选定范围。')) return
+    if (!window.confirm('结束当前背诵环节？结束后可以重新选定范围。')) return
     await endPlan()
     void autoSync()
+    setTocOpen(false)
+    resetCard()
     setPhase('setup')
     setMsg('')
   }
@@ -301,7 +320,7 @@ export function Review() {
             <p className="text-xs leading-5 text-stone-400">
               锁定范围：{plan.deckIds.length ? plan.deckIds.map((id) => decks.find((d) => d.id === id)?.name).filter(Boolean).join('、') : '全部词库'}
               <br />
-              每日新词 {plan.dailyNew} 个 · 今天剩余 {Math.max(0, remaining)} 个 · {plan.endMode === 'finish' ? '背完范围自动结束' : '手动结束'}
+              每日新词 {plan.dailyNew} 个 · 今天剩余 {Math.max(0, remaining)} 个 · 背完范围自动结束
             </p>
             <div className="flex gap-2">
               <button
@@ -367,31 +386,6 @@ export function Review() {
                 onChange={(e) => setDailyNew(Number(e.target.value))}
                 className="w-full accent-indigo-600"
               />
-            </div>
-            <div>
-              <p className="mb-2 text-sm font-medium text-stone-600">结束方式</p>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => setEndMode('finish')}
-                  className={`rounded-xl border px-3 py-3 text-sm ${
-                    endMode === 'finish'
-                      ? 'border-indigo-200 bg-indigo-50 font-medium text-indigo-600'
-                      : 'border-stone-200 bg-white text-stone-500'
-                  }`}
-                >
-                  背完范围自动结束
-                </button>
-                <button
-                  onClick={() => setEndMode('manual')}
-                  className={`rounded-xl border px-3 py-3 text-sm ${
-                    endMode === 'manual'
-                      ? 'border-indigo-200 bg-indigo-50 font-medium text-indigo-600'
-                      : 'border-stone-200 bg-white text-stone-500'
-                  }`}
-                >
-                  手动结束
-                </button>
-              </div>
             </div>
             <div>
               <p className="mb-2 text-sm font-medium text-stone-600">到期词复习方式</p>
@@ -488,16 +482,25 @@ export function Review() {
   const meanings = current.senses.map((s) => `${s.pos} ${s.means.join('；')}`.trim()).join('\n')
 
   return (
-    <div className="space-y-4">
-      <header className="flex items-center gap-3 px-1">
+    <>
+      <div className="space-y-4">
+      <header className="flex items-center gap-2 px-1">
+        <button
+          onClick={() => setTocOpen(true)}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-stone-500 hover:bg-stone-100"
+          aria-label="打开背诵目录"
+          title="背诵目录"
+        >
+          <List size={19} />
+        </button>
         <button
           onClick={exitSession}
-          className="flex h-9 w-9 items-center justify-center rounded-full text-stone-400 hover:bg-stone-100"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-stone-400 hover:bg-stone-100"
           aria-label="退出背诵"
         >
           <ArrowLeft size={18} />
         </button>
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <div className="mb-1 flex items-center justify-between text-xs text-stone-400">
             <span>
               {progress} / {queue.length} · {isNew ? (currentItem.round === 1 ? '新词·学习' : '新词·测试') : '到期复习'}
@@ -709,7 +712,102 @@ export function Review() {
           )}
         </Card>
       )}
-    </div>
+      </div>
+
+      {tocOpen ? (
+        <div className="fixed inset-0 z-50 flex">
+          <div
+            className="absolute inset-0 bg-stone-900/30"
+            onClick={() => setTocOpen(false)}
+            aria-hidden="true"
+          />
+          <aside className="relative flex h-full w-[82%] max-w-sm flex-col bg-white shadow-2xl">
+            <div className="flex items-start justify-between gap-2 border-b border-stone-100 px-4 py-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-stone-800">
+                  {plan?.name ? `${plan.name} · 背诵目录` : '当前环节 · 背诵目录'}
+                </p>
+                <p className="mt-0.5 text-[11px] text-stone-400">
+                  本轮共 {queue.length} 词 · 已背 {Math.min(index, queue.length)} · 当前第 {progress} 个 · 今天剩余新词 {remaining}
+                </p>
+              </div>
+              <button
+                onClick={() => setTocOpen(false)}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-stone-400 hover:bg-stone-100"
+                aria-label="关闭目录"
+              >
+                <X size={17} />
+              </button>
+            </div>
+
+            <div ref={tocListRef} className="flex-1 space-y-0.5 overflow-y-auto px-2 py-2">
+              {queue.map((q, i) => {
+                const w = words.get(q.id)
+                if (!w) return null
+                const isCur = i === index
+                const done = i < index
+                const tag = q.kind === 'new' ? (q.round === 1 ? '新词·学习' : '新词·测试') : '到期复习'
+                const meaning = w.senses[0] ? w.senses[0].means.join('；') : ''
+                return (
+                  <div
+                    key={`${q.id}-${i}`}
+                    data-current={isCur ? 'true' : undefined}
+                    className={`flex items-start gap-2 rounded-xl px-2.5 py-2 ${isCur ? 'bg-indigo-50' : ''}`}
+                  >
+                    <span
+                      className={`mt-0.5 w-5 shrink-0 text-right text-[11px] tabular-nums ${
+                        isCur ? 'text-indigo-500' : 'text-stone-300'
+                      }`}
+                    >
+                      {i + 1}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p
+                        className={`truncate font-serif text-sm font-semibold ${
+                          done ? 'text-stone-400 line-through' : isCur ? 'text-indigo-700' : 'text-stone-800'
+                        }`}
+                      >
+                        {w.word}
+                      </p>
+                      <p className="truncate text-[11px] text-stone-400">
+                        {tag}
+                        {meaning ? ` · ${meaning}` : ''}
+                      </p>
+                    </div>
+                    <span
+                      className={`mt-0.5 shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
+                        isCur
+                          ? 'bg-indigo-600 text-white'
+                          : done
+                            ? 'bg-stone-100 text-stone-400'
+                            : 'bg-stone-100 text-stone-500'
+                      }`}
+                    >
+                      {isCur ? '当前' : done ? '已背' : '待背'}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+
+            <div
+              className="border-t border-stone-100 px-4 pt-3"
+              style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}
+            >
+              <button
+                onClick={() => void handleEndPlan()}
+                className="min-h-12 w-full rounded-xl border border-red-100 bg-red-50 text-sm font-semibold text-red-600 active:scale-[0.99]"
+              >
+                结束该环节
+              </button>
+              <p className="mt-1.5 text-center text-[10px] text-stone-400">
+                手动结束当前背诵环节，之后可重新选定范围
+              </p>
+            </div>
+          </aside>
+        </div>
+      ) : null}
+    </>
   )
 }
 

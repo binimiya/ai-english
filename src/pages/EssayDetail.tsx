@@ -1,7 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeft, Loader2, Sparkles, Square, StickyNote, Trash2, Volume2 } from 'lucide-react'
+import { ArrowLeft, Loader2, Sparkles, StickyNote, Trash2, Volume2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { EssayReader } from '../components/EssayReader'
 import { Modal } from '../components/Modal'
 import { PatternItem } from '../components/PatternItem'
 import { Card } from '../components/ui'
@@ -9,7 +10,7 @@ import { db } from '../db'
 import { aiEssayPatterns, aiEssayPhrases, aiTranslateEssay } from '../lib/ai'
 import { autoSync } from '../lib/cloud'
 import { lookupWord } from '../lib/api'
-import { paragraphsToText, splitWithPhrases, toParagraphs } from '../lib/essay'
+import { paragraphsToText, toParagraphs } from '../lib/essay'
 import { PATTERN_CATEGORIES, patternCategory } from '../lib/patternCategory'
 import { remoteAudioUrl, speakText } from '../lib/pronounce'
 import { aiConfigured, useSettings } from '../lib/settings'
@@ -36,8 +37,7 @@ export function EssayDetail() {
   const [transState, setTransState] = useState<AiState>({ busy: false })
   const [patternState, setPatternState] = useState<AiState>({ busy: false })
   const [activePhrase, setActivePhrase] = useState<{ w: string; zh?: string } | null>(null)
-  const [speaking, setSpeaking] = useState<number | null>(null)
-  const stopRef = useRef<(() => void) | null>(null)
+  const transBusyRef = useRef(false)
 
   const [editTitle, setEditTitle] = useState('')
   const [editContent, setEditContent] = useState('')
@@ -47,13 +47,6 @@ export function EssayDetail() {
   const created = Boolean((location.state as { created?: boolean } | null)?.created)
   const aiReady = aiConfigured(settings.ai)
   const autoRan = useRef(false)
-
-  useEffect(() => {
-    return () => {
-      stopRef.current?.()
-      stopRef.current = null
-    }
-  }, [])
 
   const extractPhrases = async () => {
     if (!essay || phraseState.busy) return
@@ -74,19 +67,40 @@ export function EssayDetail() {
   }
 
   const generateTranslation = async () => {
-    if (!essay || transState.busy) return
+    if (!essay || transState.busy || transBusyRef.current) return
     if (!aiReady) {
       setTransState({ busy: false, err: '请先在「设置 → AI 识别」配置免费 Key' })
       return
     }
+    transBusyRef.current = true
+    const prevTranslation = essay.translation ?? ''
     setTransState({ busy: true, msg: '正在生成译文…' })
     try {
+      // 重新生成时先清空旧译文，确保新译文整篇覆盖旧译文而不是叠加显示
+      if (prevTranslation) {
+        await db.essays.where('id').equals(essay.id!).modify((e) => {
+          e.translation = ''
+          e.updatedAt = Date.now()
+        })
+      }
       const translation = await aiTranslateEssay(essay.content)
-      await db.essays.update(essay.id!, { translation, updatedAt: Date.now() })
+      await db.essays.where('id').equals(essay.id!).modify((e) => {
+        e.translation = translation
+        e.updatedAt = Date.now()
+      })
       void autoSync()
       setTransState({ busy: false, msg: '译文已生成' })
     } catch (e) {
+      // 生成失败则恢复原译文，避免空白
+      if (prevTranslation) {
+        await db.essays.where('id').equals(essay.id!).modify((r) => {
+          r.translation = prevTranslation
+          r.updatedAt = Date.now()
+        })
+      }
       setTransState({ busy: false, err: e instanceof Error ? e.message : '生成失败' })
+    } finally {
+      transBusyRef.current = false
     }
   }
 
@@ -154,22 +168,6 @@ export function EssayDetail() {
     await db.essays.update(essay.id!, { deleted: 1, updatedAt: Date.now() })
     void autoSync()
     navigate('/essays')
-  }
-
-  const speakParagraph = (i: number, text: string) => {
-    if (!('speechSynthesis' in window)) return
-    if (speaking === i) {
-      stopRef.current?.()
-      stopRef.current = null
-      setSpeaking(null)
-      return
-    }
-    stopRef.current?.()
-    setSpeaking(i)
-    stopRef.current = speakText(text, settings.accent, {
-      rate: 0.95,
-      onend: () => setSpeaking(null),
-    })
   }
 
   if (!record) return null
@@ -270,41 +268,12 @@ export function EssayDetail() {
           </Card>
           {phraseState.err ? <p className="px-1 text-xs text-red-500">{phraseState.err}</p> : null}
 
-          <Card className="p-5">
-            {paragraphs.map((p, i) => (
-              <div key={i} className={i ? 'mt-5' : ''}>
-                <div className="mb-1 flex justify-end">
-                  <button
-                    onClick={() => speakParagraph(i, p)}
-                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
-                      speaking === i
-                        ? 'border-indigo-200 bg-indigo-50 text-indigo-600'
-                        : 'border-stone-200 bg-white text-stone-400 hover:bg-stone-50'
-                    }`}
-                  >
-                    {speaking === i ? <Square size={11} /> : <Volume2 size={12} />}
-                    {speaking === i ? '停止' : `朗读第 ${i + 1} 段`}
-                  </button>
-                </div>
-                <p className="whitespace-pre-line text-[15px] leading-7 text-stone-700">
-                  {splitWithPhrases(p, essay.phrases).map((seg, j) =>
-                    seg.phrase ? (
-                      <button
-                        key={j}
-                        onClick={() => setActivePhrase({ w: seg.phrase!, zh: seg.zh })}
-                        className="rounded bg-indigo-50 px-0.5 font-medium text-indigo-700 underline decoration-indigo-300 decoration-dotted underline-offset-2"
-                        title="查看含义和发音"
-                      >
-                        {seg.text}
-                      </button>
-                    ) : (
-                      <span key={j}>{seg.text}</span>
-                    ),
-                  )}
-                </p>
-              </div>
-            ))}
-          </Card>
+          <EssayReader
+            content={essay.content}
+            phrases={essay.phrases}
+            accent={settings.accent}
+            onPhrase={setActivePhrase}
+          />
 
           <Card className="p-4">
             <div className="flex items-center justify-between gap-2">

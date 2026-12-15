@@ -34,13 +34,44 @@ export async function cacheAudio(url?: string): Promise<Blob | undefined> {
   }
 }
 
-export async function checkLocalApi(): Promise<boolean> {
+export function isNativeApp(): boolean {
   const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor
-  if (cap?.isNativePlatform?.()) return false
-  try {
-    const res = await fetch('/api/health', { signal: AbortSignal.timeout(4000) })
-    return res.ok
-  } catch {
+  return Boolean(cap?.isNativePlatform?.())
+}
+
+let localApiCache: boolean | null = null
+let localApiProbe: Promise<boolean> | null = null
+
+/** 本机是否可访问本地代理（/api/health 返回 JSON 才算） */
+export function localProxyAvailable(): boolean {
+  if (isNativeApp()) return false
+  if (localApiCache !== null) return localApiCache
+  if (typeof location !== 'undefined' && (location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    // Capacitor 安卓 origin 也是 https://localhost，上面已排除原生环境
+    return true
+  }
+  return false
+}
+
+export async function checkLocalApi(): Promise<boolean> {
+  if (isNativeApp()) {
+    localApiCache = false
     return false
   }
+  if (localApiProbe) return localApiProbe
+  localApiProbe = (async () => {
+    try {
+      const res = await fetch('/api/health', { signal: AbortSignal.timeout(4000) })
+      const type = res.headers.get('content-type') ?? ''
+      const ok = res.ok && type.includes('json')
+      localApiCache = ok
+      return ok
+    } catch {
+      localApiCache = false
+      return false
+    } finally {
+      localApiProbe = null
+    }
+  })()
+  return localApiProbe
 }

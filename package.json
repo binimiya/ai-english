@@ -1,7 +1,7 @@
 {
   "name": "ai-english",
   "private": true,
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "ai英语 - 拍照背单词",
   "author": "aiEnglish",
   "type": "module",
@@ -18,7 +18,8 @@
     "cap:apk": "node scripts/build-apk.mjs",
     "publish:update": "node scripts/publish-update.mjs",
     "release:update": "npm run cap:apk && npm run publish:update",
-    "github:release": "node scripts/github-release.mjs"
+    "github:release": "node scripts/github-release.mjs",
+    "github:auto": "node scripts/github-release.mjs --auto"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.1",

@@ -354,15 +354,95 @@ export async function syncGithubRelease({ version, versionCode, notes = '', asse
   return { repo, commit: sha, tag: `v${version}`, releaseUrl: release.html_url }
 }
 
-// 独立运行：node scripts/github-release.mjs "更新说明"
+// 自动模式用：从「版本更新.txt」的待更新区提取本次更新说明
+function notesFromPending() {
+  try {
+    const txt = fs.readFileSync(path.join(root, '版本更新.txt'), 'utf8')
+    const block = txt.split('【待更新内容】')[1]
+    if (!block) return ''
+    const lines = block
+      .split(/\r?\n/)
+      .slice(1)
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith('（') && !l.startsWith('---') && !/^[-=]+$/.test(l))
+      .map((l) => l.replace(/^\d+[.、．)]\s*/, ''))
+    return lines.join('；')
+  } catch {
+    return ''
+  }
+}
+
+function newestMtimeMs(paths) {
+  let newest = 0
+  const walk = (p) => {
+    if (!fs.existsSync(p)) return
+    const st = fs.statSync(p)
+    if (st.isDirectory()) {
+      for (const name of fs.readdirSync(p)) {
+        if (name === 'node_modules' || name === 'build' || name.startsWith('.')) continue
+        walk(path.join(p, name))
+      }
+    } else if (st.mtimeMs > newest) newest = st.mtimeMs
+  }
+  for (const p of paths) walk(path.join(root, p))
+  return newest
+}
+
+// 独立运行：
+//   node scripts/github-release.mjs "更新说明"   → 立即提交当前版本
+//   node scripts/github-release.mjs --auto       → 自动检测待发布的新版本，满足条件才上传（供定时自动任务调用）
 if (process.argv[1] && path.resolve(fs.realpathSync(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
   const version = pkg.version
   const [maj = 1, min = 0, patch = 0] = version.split('.').map((n) => Number.parseInt(n, 10) || 0)
   const versionCode = maj * 10000 + min * 100 + patch
-  const notes = process.argv.slice(2).join(' ').trim()
-  const assets = []
+  const args = process.argv.slice(2)
+  const auto = args.includes('--auto')
+  const tag = `v${version}`
   const apkPath = path.join(root, 'release', `ai英语-安卓版-${version}.apk`)
+
+  let notes = auto ? '' : args.filter((a) => a !== '--auto').join(' ').trim()
+  const assets = []
+  let token = ''
+  let repo = ''
+  try {
+    token = getToken()
+    repo = getRepo()
+  } catch (err) {
+    console.error('GitHub 发布失败:', err?.message || err)
+    process.exit(1)
+  }
+
+  if (auto) {
+    if (!token) {
+      console.error('GitHub 自动发布失败: 未找到 GitHub 凭证（GITHUB_TOKEN 或 git credential）')
+      process.exit(1)
+    }
+    // 1) 该版本是否已发布成 GitHub Release
+    const ex = await request(token, 'GET', `https://api.github.com/repos/${repo}/releases/tags/${tag}`)
+    if (ex.status === 200) {
+      console.log(`[auto] ${tag} 已发布到 GitHub（${ex.data.html_url}），无需操作`)
+      process.exit(0)
+    }
+    // 2) 新版本安装包是否已构建完成
+    if (!fs.existsSync(apkPath)) {
+      console.log(`[auto] 当前版本 ${version} 尚未生成安卓安装包 release/ai英语-安卓版-${version}.apk，等待打包完成后再自动发布`)
+      process.exit(0)
+    }
+    // 3) 源码是否比安装包新（说明还在改代码，等重新打包）
+    const apkMtime = fs.statSync(apkPath).mtimeMs
+    const srcMtime = newestMtimeMs(['src', 'server', 'index.html', 'package.json', 'vite.config.ts', 'capacitor.config.json'])
+    if (srcMtime > apkMtime) {
+      console.log(`[auto] 源码有比 ${tag} 安装包更新的改动，等待重新打包 APK 后再自动发布`)
+      process.exit(0)
+    }
+    const noteFile = path.join(root, 'release', `notes-${version}.txt`)
+    if (fs.existsSync(noteFile)) notes = fs.readFileSync(noteFile, 'utf8').trim()
+    if (!notes) notes = notesFromPending()
+    if (!notes) notes = `v${version} 更新`
+    console.log(`[auto] 检测到新版本 ${tag} 已打包完成，开始自动发布到 GitHub`)
+  }
+
   if (fs.existsSync(apkPath)) {
     assets.push({ name: `aiEnglish-android-${version}.apk`, buffer: fs.readFileSync(apkPath), contentType: 'application/vnd.android.package-archive' })
   }
@@ -371,7 +451,7 @@ if (process.argv[1] && path.resolve(fs.realpathSync(process.argv[1])) === fs.rea
     assets.push({ name: `aiEnglish-desktop-${version}.zip`, buffer: fs.readFileSync(zipPath), contentType: 'application/zip' })
   }
   try {
-    const out = await syncGithubRelease({ version, versionCode, notes, assets })
+    const out = await syncGithubRelease({ version, versionCode, notes, assets, repo })
     console.log('')
     console.log(`GitHub 发布完成: ${out.releaseUrl}`)
   } catch (err) {

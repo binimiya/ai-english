@@ -1,3 +1,4 @@
+import { localProxyAvailable } from './api'
 import { useSettings } from './settings'
 
 export type Accent = 'uk' | 'us'
@@ -322,6 +323,24 @@ export function speakText(text: string, type: Accent, opts: SpeakOptions = {}): 
     if (!cancelled) opts.onend?.()
   }
 
+  // 手机 App / 线上网页没有 /api/tts 本地代理：直接同步起播百度在线朗读。
+  // 必须同步调用 audio.play()，否则 WebView 会以“非用户手势”拦截自动播放。
+  if (!opts.systemOnly && !localProxyAvailable()) {
+    const chunks = chunkForOnline(clean)
+    online = playUrls(
+      chunks.map((c) => baiduAudioUrl(c, type)),
+      { onend: done, timeoutMs: 9000 },
+    )
+    void online.started.then((ok) => {
+      if (ok || cancelled) return
+      online?.cancel()
+      online = null
+      if (cancelled) return
+      systemStop = speakSystem(clean, type, { ...opts, onend: done })
+    })
+    return stop
+  }
+
   const run = async () => {
     if (!opts.systemOnly) {
       const attempts: { urls: string[]; timeoutMs: number }[] = []
@@ -329,7 +348,7 @@ export function speakText(text: string, type: Accent, opts: SpeakOptions = {}): 
       // 优先 Edge 自然语音（音质最好），失败再退回有道 / 百度 / 系统语音
       attempts.push({ urls: chunks.map((c) => edgeAudioUrl(c, type, opts.rate)), timeoutMs: 6000 })
       if (clean.length <= 40) attempts.push({ urls: [remoteAudioUrl(clean, type)], timeoutMs: 2500 })
-      attempts.push({ urls: chunks.map((c) => baiduAudioUrl(c, type)), timeoutMs: 2500 })
+      attempts.push({ urls: chunks.map((c) => baiduAudioUrl(c, type)), timeoutMs: 6000 })
 
       for (const attempt of attempts) {
         if (cancelled) return
@@ -343,6 +362,10 @@ export function speakText(text: string, type: Accent, opts: SpeakOptions = {}): 
     systemStop = speakSystem(clean, type, { ...opts, onend: done })
   }
 
+  if (opts.systemOnly) {
+    systemStop = speakSystem(clean, type, { ...opts, onend: done })
+    return stop
+  }
   void run()
   return stop
 }

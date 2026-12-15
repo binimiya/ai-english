@@ -23,6 +23,8 @@ export interface SettingsState {
   edgeVoiceUs: string
   edgeVoiceUk: string
   ai: AiConfig
+  /** AI 配置最近一次修改时间（用于电脑/手机之间同步取新） */
+  aiUpdatedAt: number
   setDailyNew: (n: number) => void
   setAccent: (a: 'us' | 'uk') => void
   setVoice: (a: 'us' | 'uk', name: string) => void
@@ -40,11 +42,12 @@ export const useSettings = create<SettingsState>()(
       edgeVoiceUs: '',
       edgeVoiceUk: '',
       ai: DEFAULT_AI,
+      aiUpdatedAt: 0,
       setDailyNew: (n) => set({ dailyNew: Math.max(0, Math.min(200, Math.round(n) || 0)) }),
       setAccent: (accent) => set({ accent }),
       setVoice: (a, name) => set(a === 'uk' ? { voiceUk: name } : { voiceUs: name }),
       setEdgeVoice: (a, id) => set(a === 'uk' ? { edgeVoiceUk: id } : { edgeVoiceUs: id }),
-      setAi: (patch) => set((s) => ({ ai: { ...s.ai, ...patch } })),
+      setAi: (patch) => set((s) => ({ ai: { ...s.ai, ...patch }, aiUpdatedAt: Date.now() })),
     }),
     { name: 'vocab-settings' },
   ),

@@ -10,6 +10,7 @@ import {
 import { useEffect } from 'react'
 import { NavLink, Route, Routes } from 'react-router-dom'
 import { autoSync, subscribeAuth } from './lib/cloud'
+import { syncAiConfig, watchAiConfig } from './lib/aiSync'
 import { AppUpdate } from './components/AppUpdate'
 import { SelectionLookup } from './components/SelectionLookup'
 import { EssayDetail } from './pages/EssayDetail'
@@ -98,15 +99,31 @@ function MobileNav() {
 
 export default function App() {
   useEffect(() => {
+    watchAiConfig()
     void autoSync()
-    const onOnline = () => void autoSync()
+    void syncAiConfig()
+    const onOnline = () => {
+      void autoSync()
+      void syncAiConfig()
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void syncAiConfig()
+        void autoSync()
+      }
+    }
     window.addEventListener('online', onOnline)
-    // 启动时会话可能还没恢复；登录完成后再同步一次，确保作文能从云端拉回来
+    document.addEventListener('visibilitychange', onVisible)
+    // 启动时会话可能还没恢复；登录完成后再同步一次，确保作文和 AI 配置能从云端拉回来
     const unsubscribe = subscribeAuth((email) => {
-      if (email) void autoSync()
+      if (email) {
+        void autoSync()
+        void syncAiConfig()
+      }
     })
     return () => {
       window.removeEventListener('online', onOnline)
+      document.removeEventListener('visibilitychange', onVisible)
       unsubscribe()
     }
   }, [])

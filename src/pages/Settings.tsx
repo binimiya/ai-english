@@ -11,6 +11,7 @@ import { toAnkiCsv } from '../lib/csv'
 import { seedDemo } from '../lib/demo'
 import { downloadFile } from '../lib/format'
 import { EDGE_VOICES, loadVoices, speakText, voiceDiagnostics } from '../lib/pronounce'
+import { syncAiConfig } from '../lib/aiSync'
 import { useSettings } from '../lib/settings'
 
 export function Settings() {
@@ -33,6 +34,10 @@ export function Settings() {
   const importRef = useRef<HTMLInputElement>(null)
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
   const [diag, setDiag] = useState({ total: 0, english: [] as string[], hasUs: false, hasUk: false })
+
+  useEffect(() => {
+    void syncAiConfig()
+  }, [])
 
   useEffect(() => {
     let alive = true
@@ -325,7 +330,7 @@ export function Settings() {
             type="password"
             value={ai.apiKey}
             onChange={(e) => setAi({ apiKey: e.target.value })}
-            placeholder="API Key（只保存在本机浏览器，不上传）"
+            placeholder="API Key（登录账号后在电脑/手机间自动同步）"
             autoComplete="off"
             className="w-full rounded-xl border border-stone-200 px-3 py-2.5 text-sm outline-none focus:border-indigo-300"
           />

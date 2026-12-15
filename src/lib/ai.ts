@@ -1,4 +1,5 @@
 import { takeEntry } from './parse'
+import { ensureAiConfig } from './aiSync'
 import { coerceCategory } from './patternCategory'
 import { aiConfigured, useSettings, type AiConfig } from './settings'
 import type { DictResult, EssayPattern, EssayPhrase } from '../types'
@@ -205,7 +206,7 @@ const TRANSLATE_PROMPT = [
 ].join('\n')
 
 async function aiRaw(system: string, user: string, maxTokens?: number): Promise<string> {
-  const ai = useSettings.getState().ai
+  const ai = await ensureAiConfig()
   if (!aiConfigured(ai)) throw new Error('请先到「设置 → AI 识别」填写免费的 API Key')
   let res: Response
   try {
@@ -435,7 +436,22 @@ export async function aiTranslateEssay(text: string): Promise<string> {
     const snippet = lastRaw.trim().slice(0, 150) || '空内容'
     throw new Error(`AI 没有给出译文（模型返回：${snippet}）`)
   }
-  return parts.join('\n\n')
+  // 整篇译文按段输出；去掉完全重复的段落，避免模型偶发复读导致译文显得拼接错乱
+  const seen = new Set<string>()
+  const paras: string[] = []
+  for (const line of parts.join('\n\n').split(/\n{2,}/)) {
+    const p = line.trim()
+    if (!p) continue
+    const key = p.replace(/\s+/g, '')
+    if (seen.has(key)) continue
+    seen.add(key)
+    paras.push(p)
+  }
+  return paragraphsToTextCompat(paras)
+}
+
+function paragraphsToTextCompat(paras: string[]): string {
+  return paras.join('\n\n')
 }
 
 const CLEAN_PROMPT = [

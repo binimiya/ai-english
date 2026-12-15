@@ -1,0 +1,65 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# 环境变量（含 Supabase Service Role Key，绝不提交）
+.env
+.env.*
+!.env.example
+
+# 打包产物与安装包
+release/
+public/updates/
+*.apk
+*.aab
+*.exe
+*.dmg
+*.msi
+.tmp-asar*/
+electron-smoke.json
+
+# 本地生成/临时目录
+tools/*.exe
+NVIDIA Corporation/
+.单词相机.qoder.site
+
+# 项目内部数据
+.workbuddy/
+.agents/
+.cursor/
+.qoder/
+
+# Android 原生构建产物与本地配置
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/app/src/main/res/xml/config.xml
+*.jks
+*.keystore
+

@@ -1,0 +1,486 @@
+import type { PatternCategory } from './patternCategory'
+
+export interface LibraryPattern {
+  en: string
+  zh: string
+  category: PatternCategory
+  usage?: string
+  position?: string
+  level?: string
+  grammar?: string
+  slots?: number
+  risk?: string
+  source?: string
+}
+
+// 来源：桌面《英语作文笔记》第九章「万能句子总库」（按原书九组分类导入）
+//      + 《英语作文笔记2》第八章「万能句总库」8.1 按位置分组汇总表（带位置码 / 等级 / 语法点 / 槽位 / 风险）
+export const PATTERN_LIBRARY: LibraryPattern[] = [
+  // 1. 万能开头
+  {
+    en: 'With the rapid development of ______, ______.',
+    zh: '随着……的快速发展，……。',
+    category: '开头',
+    usage: '议论文三类通用开头，可接 it is of great necessity for... to... / there is an increasing number of...',
+  },
+
+  // 2. 万能过渡句
+  {
+    en: 'The following solutions can account for this issue.',
+    zh: '以下这些解决办法可以解释这个问题。',
+    category: '过渡',
+    usage: '问题解决型',
+  },
+  {
+    en: 'The following reasons can account for this phenomenon.',
+    zh: '以下这些理由可以解释这一现象。',
+    category: '过渡',
+    usage: '现象解释型',
+  },
+  {
+    en: 'The following reasons can account for my preference.',
+    zh: '以下这些理由可以解释我的偏好。',
+    category: '过渡',
+    usage: '观点选择型',
+  },
+  {
+    en: 'The following details can account for this event.',
+    zh: '以下这些细节可以说明这次活动。',
+    category: '过渡',
+    usage: '通知 / 新闻',
+  },
+  {
+    en: 'The following are some of them.',
+    zh: '以下是其中的一些。',
+    category: '过渡',
+    usage: '现象列举',
+  },
+
+  // 3. 四大黄金顺承句型
+  {
+    en: 'There is no doubt that ______.',
+    zh: '毫无疑问……。',
+    category: '顺承',
+    usage: '搭配逻辑词 First and foremost',
+  },
+  {
+    en: 'It is obvious that ______.',
+    zh: '很明显……。',
+    category: '顺承',
+    usage: '搭配逻辑词 Furthermore / Additionally',
+  },
+  {
+    en: 'No one can deny that ______.',
+    zh: '无人能否认……。',
+    category: '顺承',
+    usage: '搭配逻辑词 Last but not least',
+  },
+  {
+    en: 'Needless to say, ______.',
+    zh: '不用说，……。',
+    category: '顺承',
+    usage: 'Last but not least 的替换',
+  },
+
+  // 4. 三个逻辑词
+  {
+    en: 'First and foremost, ______.',
+    zh: '首先而且最重要的是，……。',
+    category: '逻辑词',
+  },
+  {
+    en: 'Furthermore / Additionally, ______.',
+    zh: '其次，……。',
+    category: '逻辑词',
+  },
+  {
+    en: 'Last but not least, ______.',
+    zh: '最后但同样重要的是，……。',
+    category: '逻辑词',
+  },
+
+  // 5. 三个万能论据
+  {
+    en: 'Based on a most recent survey, it is revealed that a majority of successful social elites admitted that ______.',
+    zh: '根据最近的一项调查，大多数成功的社会精英承认……。',
+    category: '论据',
+    usage: '调查数据论据',
+  },
+  {
+    en: 'Where there are ______, there is ______.',
+    zh: '哪里有……，哪里就有……。',
+    category: '论据',
+    usage: '谚语改编（Where there is a will, there is a way）',
+  },
+  {
+    en: 'Only in this way can we ______.',
+    zh: '只有这样，我们才能……。',
+    category: '论据',
+    usage: '倒装强调（only + 状语放句首）',
+  },
+  {
+    en: 'Though / Although ______, ______.',
+    zh: '虽然……，但是……。',
+    category: '论据',
+    usage: '让步反驳：先承认对方观点，再反驳',
+  },
+
+  // 6. 万能论点句式
+  {
+    en: 'It is of great necessity for ______ to ______.',
+    zh: '对……来说做……很必要。',
+    category: '论点',
+  },
+  {
+    en: 'It is beneficial for ______ to ______.',
+    zh: '对……来说做……有益。',
+    category: '论点',
+  },
+  {
+    en: 'It is high time that ______ did ______.',
+    zh: '某人早该做某事了。',
+    category: '论点',
+    usage: '虚拟语气，that 从句用过去式',
+  },
+  {
+    en: 'There is an increasing number of ______ doing ______.',
+    zh: '越来越多的人做……。',
+    category: '论点',
+  },
+  {
+    en: 'We can make useful friends when we have a decent job.',
+    zh: '有体面工作就能交到有用的朋友。',
+    category: '论点',
+  },
+
+  // 7. 万能结尾
+  {
+    en: 'In a word, it is clear that ______.',
+    zh: '总而言之，很明显……。',
+    category: '结尾',
+    usage: '重申观点，通用',
+  },
+  {
+    en: 'In a word, ______ is more suitable than ______.',
+    zh: '总而言之，……比……更合适。',
+    category: '结尾',
+    usage: '观点选择型',
+  },
+  {
+    en: 'In a word, it is of great necessity for ______ to ______.',
+    zh: '总而言之，对……来说做……是非常必要的。',
+    category: '结尾',
+    usage: '现象解释型',
+  },
+  {
+    en: 'If we try our utmost to ______, the future of our life will be both promising and rosy.',
+    zh: '如果我们竭尽全力去……，我们生活的未来将会既充满希望又光明美好。',
+    category: '结尾',
+  },
+  {
+    en: 'If we spare no effort to ______, the future of our career will be promising and hopeful.',
+    zh: '如果我们不遗余力去……，我们事业的未来将会充满希望、令人期待。',
+    category: '结尾',
+  },
+
+  // 8. 高分替换词
+  {
+    en: 'beneficial / advantageous',
+    zh: '有益的／有利的',
+    category: '替换词',
+    usage: '替换 good',
+  },
+  {
+    en: 'of great necessity / vital',
+    zh: '非常必要的／至关重要的',
+    category: '替换词',
+    usage: '替换 important',
+  },
+  {
+    en: 'a majority of / numerous / an increasing number of',
+    zh: '大多数／许多／越来越多的',
+    category: '替换词',
+    usage: '替换 many',
+  },
+  {
+    en: 'hold the view that / argue that / admitted that',
+    zh: '认为／主张／承认',
+    category: '替换词',
+    usage: '替换 think',
+  },
+  {
+    en: 'while / whereas / though / although',
+    zh: '然而／尽管',
+    category: '替换词',
+    usage: '替换 but，表对比或让步',
+  },
+  {
+    en: 'nowadays / at present',
+    zh: '如今／目前',
+    category: '替换词',
+    usage: '替换 now',
+  },
+  {
+    en: 'promote / enhance / cultivate',
+    zh: '促进／提高／培养',
+    category: '替换词',
+    usage: '替换 improve',
+  },
+  {
+    en: 'an increasing number of',
+    zh: '越来越多的',
+    category: '替换词',
+    usage: '替换 more and more',
+  },
+  {
+    en: 'image / chart',
+    zh: '图片／图表',
+    category: '替换词',
+    usage: '替换 picture',
+  },
+  {
+    en: 'mirrors / reflects / reveals',
+    zh: '反映／映照出／揭示',
+    category: '替换词',
+    usage: '替换 shows',
+  },
+
+  // 9. 常见谚语
+  { en: 'Haste makes waste.', zh: '欲速则不达。', category: '谚语' },
+  { en: 'Practice makes perfect.', zh: '熟能生巧。', category: '谚语' },
+  { en: 'Where there is a will, there is a way.', zh: '有志者事竟成。', category: '谚语' },
+  { en: 'Actions speak louder than words.', zh: '行动胜于言辞。', category: '谚语' },
+  { en: 'No pain, no gain.', zh: '一分耕耘一分收获。', category: '谚语' },
+
+  // 10. 《英语作文笔记2》第八章「万能句总库」8.1 按位置分组汇总表（2026 下四级预测 5 篇 · 全新写法）
+  // 位置码：P1-1 段1背景 ／ P1-2 段1过渡 ／ P2-L 段2逻辑词 ／ P2-G 段2顺承句型 ／ P2-E 段2论据 ／ P3-1 段3让步 ／ P3-2 段3展望 ／ APP 应用文专属
+  {
+    en: 'Amid the profound transformations reshaping the modern world, ______ has become a matter of increasing concern to both university students and educators.',
+    zh: '在深刻重塑现代世界的变革浪潮中，______ 已日益成为大学生和教育工作者共同关注的问题。',
+    category: '开头',
+    position: 'P1-1',
+    level: 'S',
+    grammar: '介词短语作状语 + 现在分词作后置定语 + that 省略的定语从句',
+    slots: 1,
+    risk: 'profound / transformations 拼写；reshaping 不要写成 reshaped',
+    usage: '议论文全部（5 篇全用）',
+    source: '英语作文笔记2',
+  },
+  {
+    en: '______ is, therefore, of great necessity.',
+    zh: '因此，______ 是非常必要的。',
+    category: '开头',
+    position: 'P1-1',
+    level: 'S',
+    grammar: 'of + 名词 = 形容词；插入语 therefore',
+    slots: 1,
+    usage: '议论文全部',
+    source: '英语作文笔记2',
+  },
+  {
+    en: 'The following factors can account for this issue.',
+    zh: '以下因素可以解释这一现象。',
+    category: '过渡',
+    position: 'P1-2',
+    level: 'S',
+    grammar: 'the following 作主语 + 情态动词',
+    slots: 0,
+    usage: '议论文全部',
+    source: '英语作文笔记2',
+  },
+  {
+    en: 'The following factors can account for my proposals.',
+    zh: '以下因素可以说明我的建议。',
+    category: '过渡',
+    position: 'P1-2',
+    level: 'A',
+    grammar: 'the following 作主语 + 情态动词',
+    slots: 0,
+    usage: '建议信（信件版过渡句，不用 this issue）',
+    source: '英语作文笔记2',
+  },
+  {
+    en: 'Firstly, ______.',
+    zh: '首先，______。',
+    category: '逻辑词',
+    position: 'P2-L',
+    level: 'S',
+    grammar: '副词作句首信号词',
+    slots: 1,
+    usage: '全部题型',
+    source: '英语作文笔记2',
+  },
+  {
+    en: 'Moreover, ______.',
+    zh: '其次，______。',
+    category: '逻辑词',
+    position: 'P2-L',
+    level: 'S',
+    grammar: '副词作句首信号词',
+    slots: 1,
+    usage: '全部题型',
+    source: '英语作文笔记2',
+  },
+  {
+    en: 'At last, ______.',
+    zh: '最后，______。',
+    category: '逻辑词',
+    position: 'P2-L',
+    level: 'S',
+    grammar: '副词作句首信号词',
+    slots: 1,
+    usage: '全部题型',
+    source: '英语作文笔记2',
+  },
+  {
+    en: 'Due to the busy schedule of university life, college students — who are engaged in ______ — are especially susceptible to omnipresent stress.',
+    zh: '由于大学生活节奏紧张，忙于 ______ 的大学生尤其容易受到无处不在的压力影响。',
+    category: '顺承',
+    position: 'P2-G',
+    level: 'S',
+    grammar: '介词短语作状语 + 破折号插入非限制性定语从句',
+    slots: 1,
+    risk: 'susceptible / omnipresent 拼写；be engaged in 后接动名词；破折号两侧都要有',
+    usage: '议论文 + 信件（②减少压力，4 篇用）',
+    source: '英语作文笔记2',
+  },
+  {
+    en: 'Emotional factors do play an important role in ______.',
+    zh: '情绪因素在 ______ 中确实发挥着重要作用。',
+    category: '顺承',
+    position: 'P2-G',
+    level: 'A',
+    grammar: '强调句（do + 动词原形）',
+    slots: 1,
+    risk: 'do play 后面必须用动词原形，不能加 s',
+    usage: '议论文（③情感）',
+    source: '英语作文笔记2',
+  },
+  {
+    en: 'With the increasing awareness of environmental protection, more and more people start to realize that ______.',
+    zh: '随着环保意识的增强，越来越多的人开始意识到 ______。',
+    category: '顺承',
+    position: 'P2-G',
+    level: 'A',
+    grammar: 'with 复合结构 + that 宾语从句',
+    slots: 1,
+    usage: '议论文（④环保）',
+    source: '英语作文笔记2',
+  },
+  {
+    en: "Owing to the prosperity of China's economy, the whole country is promoting ______.",
+    zh: '由于中国经济繁荣，全国正在推广 ______。',
+    category: '顺承',
+    position: 'P2-G',
+    level: 'B',
+    grammar: '介词短语作状语 + 现在进行时',
+    slots: 1,
+    risk: 'promote 后跟名词短语，不跟 to do',
+    usage: '议论文（政策类，①宏观经济）',
+    source: '英语作文笔记2',
+  },
+  {
+    en: 'Through ______, their long-standing pressure can be effectively reduced.',
+    zh: '通过 ______，他们长期积累的压力可以得到有效缓解。',
+    category: '论据',
+    position: 'P2-E',
+    level: 'S',
+    grammar: '介词 + 动名词 + 被动语态',
+    slots: 1,
+    risk: 'through 后必须接动名词（doing），不能接 to do；long-standing 中间有连字符',
+    usage: '议论文 + 信件（②的解法句）',
+    source: '英语作文笔记2',
+  },
+  {
+    en: 'When ______, the positive emotion of ______ can be triggered.',
+    zh: '当 ______ 时，便能激发出 ______ 的积极情绪。',
+    category: '论据',
+    position: 'P2-E',
+    level: 'A',
+    grammar: '时间状语从句（省略主语）+ 被动语态',
+    slots: 2,
+    risk: '被动语态，主语是 emotion，不要写成 can trigger',
+    usage: '议论文（③的例子）',
+    source: '英语作文笔记2',
+  },
+  {
+    en: '______ protects our physical and mental health in the long run.',
+    zh: '从长远来看，______ 有助于保护我们的身心健康。',
+    category: '论据',
+    position: 'P2-E',
+    level: 'S',
+    grammar: '动名词短语作主语 + 谓语单数',
+    slots: 1,
+    risk: '动名词短语作主语，谓语加 s（walking or cycling protects）',
+    usage: '议论文 + 信件（⑤身心健康）',
+    source: '英语作文笔记2',
+  },
+  {
+    en: 'A recent survey shows that students who keep this habit report lower stress and better sleep, because ______.',
+    zh: '最近一项调查显示，保持这一习惯的学生压力更低、睡眠更好，因为 ______。',
+    category: '论据',
+    position: 'P2-E',
+    level: 'S',
+    grammar: 'that 宾语从句 + who 定语从句 + because 状语从句',
+    slots: 1,
+    usage: '议论文 + 信件（⑤的数据句）',
+    source: '英语作文笔记2',
+  },
+  {
+    en: 'Admittedly, ______ may take time and effort, but its long-term benefits are worth it.',
+    zh: '诚然，______ 可能需要时间和精力，但其长远收益值得付出。',
+    category: '结尾',
+    position: 'P3-1',
+    level: 'S',
+    grammar: '让步语气 + 转折连词',
+    slots: 1,
+    risk: "admittedly 拼写（两个 d）；its 不要写成 it's；单复数看前面（these changes → their）",
+    usage: '议论文 + 建议信（4 篇用）',
+    source: '英语作文笔记2',
+  },
+  {
+    en: 'Once we spare no efforts to ______, it can benefit not only us but also ______.',
+    zh: '一旦我们不遗余力 ______，它不仅能让我们受益，也能让 ______ 受益。',
+    category: '结尾',
+    position: 'P3-2',
+    level: 'S',
+    grammar: 'once 条件状语从句 + not only ... but also 并列',
+    slots: 2,
+    risk: 'spare no effort(s) 固定搭配，to 后接动词原形；not only 和 but also 后结构要对称',
+    usage: '议论文 + 建议信（5 篇全用）',
+    source: '英语作文笔记2',
+  },
+  {
+    en: 'I am writing to offer suggestions on ______, namely ______.',
+    zh: '我写信是为了就 ______ 提出建议，即 ______。',
+    category: '应用文',
+    position: 'APP',
+    level: 'B',
+    grammar: '现在进行时表目的 + namely 列举',
+    slots: 2,
+    usage: '建议信开头',
+    source: '英语作文笔记2',
+  },
+  {
+    en: "I'm sorry to hear that you feel overwhelmed by ______.",
+    zh: '很遗憾听说你被 ______ 压得喘不过气。',
+    category: '应用文',
+    position: 'APP',
+    level: 'B',
+    grammar: 'that 宾语从句 + 被动分词形容词',
+    slots: 1,
+    usage: '安慰信共情句',
+    source: '英语作文笔记2',
+  },
+  {
+    en: 'I hope you will soon find your own pace, and I am always here if you want to talk.',
+    zh: '希望你很快能找到自己的节奏，如果你想聊，我随时都在。',
+    category: '应用文',
+    position: 'APP',
+    level: 'B',
+    grammar: '宾语从句 + 条件状语从句',
+    slots: 0,
+    usage: '安慰信结尾（不写 Admittedly 让步）',
+    source: '英语作文笔记2',
+  },
+]

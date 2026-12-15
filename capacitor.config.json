@@ -1,0 +1,8 @@
+{
+  "appId": "com.aienglish.app",
+  "appName": "ai英语",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

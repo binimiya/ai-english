@@ -1,0 +1,100 @@
+{
+  "name": "ai-english",
+  "private": true,
+  "version": "1.0.4",
+  "description": "ai英语 - 拍照背单词",
+  "author": "aiEnglish",
+  "type": "module",
+  "main": "electron/main.mjs",
+  "scripts": {
+    "dev": "vite",
+    "start": "vite --host",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite --host preview",
+    "electron:prepare": "node scripts/prepare-electron.mjs",
+    "electron:build": "node scripts/build-electron.mjs",
+    "cap:sync": "npm run build && cap sync android",
+    "cap:apk": "node scripts/build-apk.mjs",
+    "publish:update": "node scripts/publish-update.mjs",
+    "release:update": "npm run cap:apk && npm run publish:update",
+    "github:release": "node scripts/github-release.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/core": "^8.7.1",
+    "@supabase/supabase-js": "^2.120.0",
+    "clsx": "^2.1.1",
+    "dexie": "^4.4.7",
+    "dexie-react-hooks": "^4.4.0",
+    "jszip": "^3.10.2",
+    "lucide-react": "^1.88.0",
+    "msedge-tts": "^2.1.1",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7",
+    "tesseract.js": "^7.0.0",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "electron": "43.3.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "oxlint": "^1.94.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0"
+  },
+  "build": {
+    "appId": "com.aienglish.desktop",
+    "productName": "ai英语",
+    "directories": {
+      "output": "release/electron",
+      "buildResources": "electron"
+    },
+    "files": [
+      "dist/**/*",
+      "!dist/updates/**/*",
+      "electron/**/*",
+      "package.json",
+      "!node_modules/**/*"
+    ],
+    "asar": true,
+    "win": {
+      "icon": "tools/app.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ai英语",
+      "artifactName": "aiEnglish-setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "aiEnglish-portable-${version}.${ext}"
+    }
+  }
+}

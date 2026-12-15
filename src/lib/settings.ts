@@ -1,0 +1,56 @@
+import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+
+export interface AiConfig {
+  baseUrl: string
+  model: string
+  apiKey: string
+}
+
+export const DEFAULT_AI: AiConfig = {
+  baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
+  model: 'glm-4v-flash',
+  apiKey: '',
+}
+
+export interface SettingsState {
+  dailyNew: number
+  accent: 'us' | 'uk'
+  /** 用户手动指定的系统语音名（可为空） */
+  voiceUs: string
+  voiceUk: string
+  /** Edge 自然语音音色（空 = 自动） */
+  edgeVoiceUs: string
+  edgeVoiceUk: string
+  ai: AiConfig
+  setDailyNew: (n: number) => void
+  setAccent: (a: 'us' | 'uk') => void
+  setVoice: (a: 'us' | 'uk', name: string) => void
+  setEdgeVoice: (a: 'us' | 'uk', id: string) => void
+  setAi: (patch: Partial<AiConfig>) => void
+}
+
+export const useSettings = create<SettingsState>()(
+  persist(
+    (set) => ({
+      dailyNew: 20,
+      accent: 'us',
+      voiceUs: '',
+      voiceUk: '',
+      edgeVoiceUs: '',
+      edgeVoiceUk: '',
+      ai: DEFAULT_AI,
+      setDailyNew: (n) => set({ dailyNew: Math.max(0, Math.min(200, Math.round(n) || 0)) }),
+      setAccent: (accent) => set({ accent }),
+      setVoice: (a, name) => set(a === 'uk' ? { voiceUk: name } : { voiceUs: name }),
+      setEdgeVoice: (a, id) => set(a === 'uk' ? { edgeVoiceUk: id } : { edgeVoiceUs: id }),
+      setAi: (patch) => set((s) => ({ ai: { ...s.ai, ...patch } })),
+    }),
+    { name: 'vocab-settings' },
+  ),
+)
+
+export function aiConfigured(ai: AiConfig): boolean {
+  const local = /127\.0\.0\.1|localhost/.test(ai.baseUrl)
+  return Boolean(ai.apiKey.trim() || local)
+}

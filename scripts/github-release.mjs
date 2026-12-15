@@ -284,6 +284,55 @@ async function ensureRelease(token, api, uploadsBase, repo, { version, versionCo
   return release
 }
 
+
+// ===== README 规则（自 v1.0.5 起）=====
+// v1.0.5 的 README 完整介绍软件功能（同时保留一份 README-v1.0.5.md 作为历史参考）；
+// v1.0.5 之后的每个新版本，README.md 只写本版本更新内容，并引导去软件内「设置 → 使用说明」
+// 或 v1.0.5 版本 README 查看详细功能。
+const FEATURE_README = 'README-v1.0.5.md'
+
+function cmpVer(a, b) {
+  const pa = String(a).split('.').map((n) => Number.parseInt(n, 10) || 0)
+  const pb = String(b).split('.').map((n) => Number.parseInt(n, 10) || 0)
+  for (let i = 0; i < 3; i++) {
+    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0) ? 1 : -1
+  }
+  return 0
+}
+
+function syncReadme(version, notes, repo) {
+  const readmePath = path.join(root, 'README.md')
+  const featurePath = path.join(root, FEATURE_README)
+  // 兜底：若历史快照缺失，用当前功能版 README 固化一份
+  if (!fs.existsSync(featurePath) && fs.existsSync(readmePath)) {
+    fs.copyFileSync(readmePath, featurePath)
+  }
+  if (cmpVer(version, '1.0.5') <= 0) return
+  const date = new Date().toISOString().slice(0, 10)
+  const body = [
+    `# ai英语 v${version} 更新`,
+    '',
+    '> 本版本 README 只提供更新内容。软件功能详细介绍请查看软件内「设置 → 使用说明」，',
+    `> 或查看 v1.0.5 版本 README：[${FEATURE_README}](./${FEATURE_README})（https://github.com/${repo}/blob/v1.0.5/README.md）。`,
+    '',
+    '## 更新内容',
+    '',
+    notes ? notes : '本版本为常规更新。',
+    '',
+    '## 版本信息',
+    '',
+    `- 版本：v${version}`,
+    `- 发布日期：${date}`,
+    `- 功能说明：软件内「设置 → 使用说明」/ v1.0.5 版本 README`,
+    '',
+  ].join('\n')
+  const old = fs.existsSync(readmePath) ? fs.readFileSync(readmePath, 'utf8') : ''
+  if (old !== body) {
+    fs.writeFileSync(readmePath, body, 'utf8')
+    console.log(`  · 已按规则生成 v${version} 更新版 README.md（功能说明指向 v1.0.5 README 与软件内介绍）`)
+  }
+}
+
 export async function syncGithubRelease({ version, versionCode, notes = '', assets = [], repo: repoArg } = {}) {
   const token = getToken()
   if (!token) throw new Error('未找到 GitHub 凭证：请设置 GITHUB_TOKEN 或先执行 git credential approve（github.com）')
@@ -297,6 +346,7 @@ export async function syncGithubRelease({ version, versionCode, notes = '', asse
   if (info.status !== 200) throw new Error(`GitHub 仓库 ${repo} 不可访问 (${info.status}): ${info.data?.message || ''}`)
 
   console.log(`  · 仓库 ${repo}，版本 v${version}`)
+  syncReadme(version, notes, repo)
   const sha = await syncCommit(token, api, version, notes)
   await ensureTag(token, api, `v${version}`, sha)
   console.log(`  · Tag v${version} -> ${sha.slice(0, 7)}`)
